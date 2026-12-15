@@ -1,27 +1,38 @@
-import { DataSource } from 'typeorm';
-import { read, utils } from 'xlsx';
+import { NotFoundException } from '@nestjs/common';
+import { ImportService } from '@api/modules/import/import.service';
 import { AdminExportService } from '@api/modules/admin/admin-export.service';
-import { Country } from '@shared/entities/country.entity';
+import { Readable } from 'stream';
 
 describe('AdminExportService', () => {
-  it('exports input records into an XLSX workbook', async () => {
-    const getRepository = jest.fn().mockImplementation((entity) => ({
-      find: jest
+  it('returns the uploaded workbook bytes unchanged', async () => {
+    const workbook = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0xff, 0x00]);
+    const importService = {
+      downloadLatestDataIngestionFile: jest
         .fn()
-        .mockResolvedValue(
-          entity === Country ? [{ code: 'USA', name: 'United States' }] : [],
-        ),
-    }));
-    const service = new AdminExportService({
-      getRepository,
-    } as unknown as DataSource);
+        .mockResolvedValue([
+          'source-workbook.xlsm',
+          Readable.from([workbook.subarray(0, 3), workbook.subarray(3)]),
+        ]),
+    };
+    const service = new AdminExportService(
+      importService as unknown as ImportService,
+    );
 
-    const workbookBuffer = await service.exportToExcel();
-    const workbook = read(workbookBuffer, { type: 'buffer' });
-    const countries = utils.sheet_to_json(workbook.Sheets.Countries);
+    await expect(service.exportToExcel()).resolves.toEqual(workbook);
+    expect(importService.downloadLatestDataIngestionFile).toHaveBeenCalledTimes(
+      1,
+    );
+  });
 
-    expect(workbook.SheetNames).toContain('Countries');
-    expect(countries).toEqual([{ code: 'USA', name: 'United States' }]);
-    expect(workbook.SheetNames).not.toContain('Users');
+  it('does not fall back when no uploaded workbook is available', async () => {
+    const error = new NotFoundException('Latest data ingestion file not found');
+    const importService = {
+      downloadLatestDataIngestionFile: jest.fn().mockRejectedValue(error),
+    };
+    const service = new AdminExportService(
+      importService as unknown as ImportService,
+    );
+
+    await expect(service.exportToExcel()).rejects.toBe(error);
   });
 });

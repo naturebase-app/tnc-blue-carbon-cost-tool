@@ -13,7 +13,7 @@ import { CustomProject as CustomProjectEntity } from "@shared/entities/custom-pr
 import { Changelog } from "@shared/entities/model-versioning/changelog.type";
 import { useQueryClient } from "@tanstack/react-query";
 import { ColumnDef, Row, Table as TableInstance } from "@tanstack/react-table";
-import { AlertTriangleIcon, PencilLineIcon } from "lucide-react";
+import { AlertTriangleIcon, DownloadIcon, PencilLineIcon } from "lucide-react";
 import { useSession } from "next-auth/react";
 
 import { FEATURE_FLAGS } from "@/lib/feature-flags";
@@ -25,6 +25,8 @@ import { cn, getAuthHeader } from "@/lib/utils";
 import { DEFAULT_CUSTOM_PROJECTS_QUERY_KEY } from "@/app/my-projects/url-store";
 
 import useLatestChangelog from "@/hooks/use-latest-changelog";
+
+import { downloadCustomProjectPdf } from "@/containers/projects/custom-project/pdf-export/report";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -107,10 +109,12 @@ const ActionsDropdown = ({
 }) => {
   const { "update-selection": updateSelection } = FEATURE_FLAGS;
   const isHeader = "getSelectedRowModel" in instance;
+  const row = isHeader ? undefined : (instance as Row<CustomProject>);
   const deleteLabel = isHeader ? "Delete selection" : "Delete project";
   const { data: session } = useSession();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [isExporting, setIsExporting] = useState(false);
   const deleteCustomProjects = useCallback(
     async (ids: string[]): Promise<boolean> => {
       try {
@@ -180,6 +184,39 @@ const ActionsDropdown = ({
     }
   };
 
+  const handleExport = async () => {
+    if (!row?.original.id) return;
+
+    setIsExporting(true);
+    try {
+      const response = await client.customProjects.getCustomProject.query({
+        params: { id: row.original.id },
+        query: {
+          include: ["country"],
+        },
+        extraHeaders: {
+          ...getAuthHeader(session?.accessToken as string),
+        },
+      });
+
+      if (response.status !== 200) {
+        throw new Error(
+          `Failed to fetch project for export: ${response.status}`,
+        );
+      }
+
+      await downloadCustomProjectPdf(response.body.data);
+    } catch (error) {
+      console.error("Failed to export custom project PDF", error);
+      toast({
+        variant: "destructive",
+        description: "Unable to export the project PDF.",
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
     <div className="flex w-full justify-end">
       <DropdownMenu>
@@ -205,6 +242,16 @@ const ActionsDropdown = ({
             <DropdownMenuItem>
               <ExclamationTriangleIcon className="mr-1 h-4 w-4" />
               Update selection
+            </DropdownMenuItem>
+          )}
+          {!isHeader && (
+            <DropdownMenuItem
+              className="cursor-pointer space-x-2 text-sm font-normal"
+              disabled={isExporting}
+              onClick={handleExport}
+            >
+              <DownloadIcon className="h-4 w-4" />
+              {isExporting ? "Preparing PDF..." : "Export PDF"}
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
