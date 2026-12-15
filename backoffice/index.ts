@@ -41,7 +41,7 @@ import { componentLoader, Components } from 'backoffice/components/index.js';
 import { ModelComponentSourceResource } from 'backoffice/resources/model-component-source/model-component-source.resource.js';
 import { EcosystemExtentResource } from 'backoffice/resources/ecosystem-extent/ecosystem-extent.resource.js';
 import path from 'path';
-import { Config } from 'backoffice/components/config/Config.js';
+import { API_URL } from 'backoffice/config/api-url.js';
 import { UserUploadResource } from 'backoffice/resources/users/user-upload.resource.js';
 import { User } from '@shared/entities/users/user.entity.js';
 import { ModelComponentsVersionEntityResource } from 'backoffice/resources/model-component-version-entity.resource.js';
@@ -52,7 +52,6 @@ AdminJS.registerAdapter({
 });
 
 const PORT = 1000;
-export const API_URL = process.env.API_URL || 'http://localhost:4000';
 const ROOT_PATH = '/admin';
 const authProvider = new AuthProvider();
 
@@ -165,6 +164,11 @@ const start = async () => {
             // pages: 'Uploads',
           },
           resources: {
+            User: {
+              actions: {
+                emailUsers: 'Email Users',
+              },
+            },
             ProjectSize: {
               properties: {
                 countryCode: 'Country',
@@ -177,10 +181,10 @@ const start = async () => {
   });
 
   const customRouter = express.Router();
-  // Redirect to the app's login page
-  customRouter.get('/login', (_, res) => {
-    res.redirect(`/auth/signin?callbackUrl=${encodeURIComponent('/admin')}`);
-  });
+  // // Redirect to the app's login page
+  // customRouter.get('/login', (_, res) => {
+  //   res.redirect(`/auth/signin?callbackUrl=${encodeURIComponent('/admin')}`);
+  // });
 
   const sessionCookieName = process.env
     .BACKOFFICE_SESSION_COOKIE_NAME as string;

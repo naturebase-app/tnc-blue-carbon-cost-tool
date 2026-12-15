@@ -20,10 +20,31 @@ interface GraphSegment {
   colorClass: string;
 }
 
-const getPercentage = (value: number, total: number) => (value / total) * 100;
+const NEAR_ZERO = 1e-9;
+const compactCurrencyFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+const isDisplayedAsZero = (value: number) =>
+  compactCurrencyFormatter.format(Math.abs(value)) ===
+  compactCurrencyFormatter.format(0);
+const getPercentage = (value: number, total: number) => {
+  if (
+    !Number.isFinite(value) ||
+    !Number.isFinite(total) ||
+    Math.abs(total) < NEAR_ZERO
+  ) {
+    return 0;
+  }
+
+  const percentage = (value / total) * 100;
+  return Number.isFinite(percentage) ? percentage : 0;
+};
 const getSize = (value: number, total: number) => {
   const percentage = getPercentage(value, total);
-  return `${Math.max(percentage, 0)}%`;
+  return `${Math.min(Math.max(percentage, 0), 100)}%`;
 };
 const currencyClassName =
   "overflow-hidden text-clip whitespace-normal break-all";
@@ -73,21 +94,22 @@ const LeftOverGraph: FC<LeftOverGraphProps> = ({
  */
 const Graph: FC<GraphProps> = ({ total, leftover, segments }) => {
   if (typeof leftover === "number") {
+    const layoutLeftover = isDisplayedAsZero(leftover) ? 0 : leftover;
     // Calculate heights for split mode visualization
     const {
       totalRevenueHeight,
       leftoverHeight,
       leftoverMinHeight,
       totalRevenueMinHeight,
-    } = calculateSplitModeHeights(total, leftover);
+    } = calculateSplitModeHeights(total, layoutLeftover);
 
     return (
       <div className="relative h-40 w-full max-w-[280px] overflow-hidden rounded-md">
         <div className="absolute bottom-0 top-0 flex h-full w-full flex-row gap-1 rounded-md">
           <div className="flex h-full w-full min-w-0 flex-col gap-1">
-            {leftover < 0 && (
+            {layoutLeftover < 0 && (
               <LeftOverGraph
-                leftover={leftover}
+                leftover={layoutLeftover}
                 leftoverHeight={leftoverHeight}
                 minHeight={leftoverMinHeight}
               />
@@ -116,9 +138,9 @@ const Graph: FC<GraphProps> = ({ total, leftover, segments }) => {
             </div>
           </div>
           <div className="flex h-full w-full flex-col gap-1 rounded-md">
-            {leftover > 0 && (
+            {layoutLeftover > 0 && (
               <LeftOverGraph
-                leftover={leftover}
+                leftover={layoutLeftover}
                 leftoverHeight={leftoverHeight}
                 minHeight={leftoverMinHeight}
               />
@@ -195,7 +217,7 @@ function calculateSplitModeHeights(total: number, leftover: number) {
 
   // Calculate absolute values for consistent calculations
   const absLeftover = Math.abs(leftover);
-  const absTotal = total + absLeftover;
+  const absTotal = Math.abs(total) + absLeftover;
 
   // Initial leftover height calculation (used when leftover is positive)
   let leftoverHeight = getSize(leftover, total);
@@ -219,7 +241,9 @@ function calculateSplitModeHeights(total: number, leftover: number) {
 
   // Set minimum heights to ensure visibility of small segments
   const leftoverMinHeight =
-    fixedHeights && leftoverPercentage < minPercentageThreshold
+    fixedHeights &&
+    leftoverPercentage < minPercentageThreshold &&
+    leftover !== 0
       ? minHeightPercentage
       : undefined;
   const totalRevenueMinHeight =
@@ -229,7 +253,7 @@ function calculateSplitModeHeights(total: number, leftover: number) {
 
   // For negative leftover, recalculate heights based on absolute values
   if (leftover < 0) {
-    totalRevenueHeight = getSize(total, absTotal);
+    totalRevenueHeight = getSize(Math.abs(total), absTotal);
     leftoverHeight = getSize(absLeftover, absTotal);
   }
 
@@ -296,7 +320,7 @@ const GraphWithLegend: FC<GraphWithLegendProps> = ({
 }) => {
   const graphLegendItems = useMemo(() => {
     return [
-      ...(leftover
+      ...(typeof leftover === "number"
         ? [
             {
               label: "Net revenue",
@@ -328,7 +352,7 @@ const GraphWithLegend: FC<GraphWithLegendProps> = ({
   return (
     <div className="flex flex-col gap-2">
       <span className="text-xl font-normal">
-        <Currency value={leftover || total} />
+        <Currency value={leftover ?? total} />
       </span>
       <div className="flex justify-between gap-4">
         <div className="flex flex-col justify-end">

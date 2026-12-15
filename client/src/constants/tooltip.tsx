@@ -15,7 +15,7 @@ export const OVERVIEW = {
   COST: "Cost per tCO2e (incl. CAPEX and OPEX)",
 
   ABATEMENT_POTENTIAL:
-    "Estimation of the total amount of CO2e abatement that is expected during the life of the project. Used to determine whether the scale justifies the development costs",
+    "Estimation of the total amount of CO2e credit potential that is expected during the life of the project. Used to determine whether the scale justifies the development costs",
   TOTAL_COST: "Total cost (incl. CAPEX and OPEX)",
 };
 
@@ -39,7 +39,7 @@ export const SCORECARD_PRIORITIZATION = {
   BIODIVERSITY_BENEFIT:
     "Estimation of a project's impact on biodiversity, to inform likelihood of achieving higher credit price.",
   ABATEMENT_POTENTIAL:
-    "Estimation of the total amount of CO2e abatement that is expected during the life of the project. Used to determine whether the scale justifies the development costs",
+    "Estimation of the total amount of CO2e credit potential that is expected during the life of the project. Used to determine whether the scale justifies the development costs",
 };
 
 export const KEY_COSTS = {
@@ -48,7 +48,7 @@ export const KEY_COSTS = {
   IMPLEMENTATION_LABOR:
     "Only applicable to restoration. The costs associated with labor and materials required for rehabilitating the degraded area (hydrology, planting or hybrid).",
   COMMUNITY_BENEFIT_SHARING_FUND:
-    "Approximated as a percent (%) of the carbon credit revenues for the landowner/community residing where the project takes place. Best practice is to use the benefit share to meet the community's socio-economic and financial priorities, per the benefit sharing agreement. This benefit share may be used to compensate for alternative livelihoods and/or opportunity cost, which can be realized through goods, services, infrastructure, and/or cash.",
+    "Each active year, 10% of carbon revenue is included in OPEX. When revenue is at least OPEX including this 10% share, an additional 50% of profit (revenue minus other OPEX) is allocated to the landowner/community. The combined share can reach 60% when other OPEX is zero.",
   MONITORING_AND_MAINTENANCE: (
     <>
       <ul className="space-y-2">
@@ -134,10 +134,7 @@ export const FILTERS = {
           capture and storage. While often more resource-intensive, restoration
           projects are highly visible and impactful. Restoration is implemented
           through one of three approaches: planting, hydrology, or a hybrid of
-          the two. restore their functionality and enhance carbon capture and
-          storage. While often more resource-intensive, restoration projects are
-          highly visible and impactful. Restoration is implemented through one
-          of three approaches: planting, hydrology, or a hybrid of the two.
+          the two.
         </li>
       </List>
     </>
@@ -175,32 +172,32 @@ export const FILTERS = {
       </p>
     </>
   ),
-  CARBON_PRICING_TYPE: (
+  BREAKEVEN_PRICE_TYPE: (
     <>
       <p>
-        The Carbon Price Type defines the pricing approach used to calculate the
-        sale of carbon credits, which impacts project costs, including
-        contributions to the &apos;landowner/community benefit share.&apos;
-        There are two pricing archetypes available:
+        The Break-even Price Type determines which costs are used to calculate
+        the minimum carbon credit price required to achieve financial break-even
+        for a project:
       </p>
       <List>
         <li>
-          <strong>Market Price:</strong> A standard price of $30 per ton of
-          CO₂e, reflecting the market averages in 2025 and the added value of
-          blue carbon co-benefits such as climate resilience and biodiversity.
-          This price is consistent across all projects.
+          <strong>Opex Breakeven:</strong> The minimum price per ton of CO₂e
+          needed to cover only the operational expenditure (OPEX) of the
+          project. This represents the ongoing annual costs of maintaining and
+          monitoring the project after initial implementation.
         </li>
         <li>
-          <strong>OPEX Breakeven Price:</strong> A project-specific price
-          modeled to cover the operational expenditure (OPEX) of an individual
-          project. This price varies depending on the unique costs associated
-          with each project.
+          <strong>Total Cost Breakeven:</strong> The minimum price per ton of
+          CO₂e needed to cover all project costs, including both capital
+          expenditure (CAPEX) and operational expenditure (OPEX). This
+          represents the complete financial investment required to establish and
+          operate the project.
         </li>
       </List>
       <p>
-        These two options allow for flexible cost assessments based on a
-        standard market value or project-specific operational needs, and can
-        inform carbon credit sale negotiations.
+        These options allow for evaluating different financial scenarios based
+        on project cost structures and can inform carbon credit price
+        negotiations.
       </p>
     </>
   ),
@@ -246,7 +243,7 @@ export const PROJECT_DETAILS = {
   NET_REVENUE_AFTER_OPEX_TOTAL_COST:
     "Net revenue is equal to income from carbon credit sales minus OPEX.",
   CREDIT_POTENTIAL:
-    "The estimated abatement potential (tCO2e) over 20 years of the project.",
+    "The estimated credit potential (tCO2e) over 20 years of the project.",
   OVERALL_SCORE:
     "The non-economic scores, in addition to the economic feasibility and credit potential, are weighted to an overall score per project.",
   SCORE_CARD_RATINGS: (
@@ -315,9 +312,10 @@ export const PROJECT_DETAILS = {
             control and repairing damaged areas.
           </li>
           <li>
-            Landowner/Community Benefit Share: Share of revenues to support
-            alternative livelihoods or community priorities, such as
-            infrastructure or goods.
+            Landowner/Community Benefit Share: 10% of annual carbon revenue is
+            included in OPEX. An additional 50% of profit (revenue minus other
+            OPEX) applies when revenue is at least OPEX including that 10%
+            share.
           </li>
           <li>
             Baseline Reassessment: Periodic third-party evaluations of GHG
@@ -738,7 +736,7 @@ export const PROJECT_SUMMARY: Record<keyof CustomProjectSummary, string> = {
   "Funding gap per tCO2e (NPV)":
     "The gap for NPV to cover OPEX or OPEX + CAPEX, depending on which parameter is chosen, divided by tCO2e.",
   "Landowner/community benefit share":
-    "The USD($) allocated to landowner/community, as dictated by the default or assigned percentage.",
+    "The discounted share of annual revenue allocated to the landowner/community: 10% base, plus 50% of profit in years when revenue covers OPEX including the 10% share.",
   "Net revenue after OPEX":
     "Net revenue from sale of carbon credits at indicated price/ton, after accounting for OPEX.",
   "Net revenue after Total cost": "TODO",
@@ -815,9 +813,9 @@ export const COST_DETAILS = (
           (if applicable, e.g., in restoration projects).
         </li>
         <li>
-          Landowner/Community Benefit Share: A percentage of the project
-          revenues allocated for community benefits, such as infrastructure,
-          goods, or cash.
+          Landowner/Community Benefit Share: 10% of annual carbon revenue is
+          included in OPEX. An additional 50% of profit (revenue minus other
+          OPEX) applies when revenue is at least OPEX including that 10% share.
         </li>
         <li>
           Carbon Standard Fees: Administrative fees associated with carbon

@@ -169,12 +169,18 @@ export default function Map({
     };
   }, [mapRef, mapboxProps]);
 
+  const mapboxAccessToken = process.env.NEXT_PUBLIC_MAPBOX_API_TOKEN;
+
+  if (!mapboxAccessToken) {
+    return <div className={cn("relative z-0 h-full w-full", className)} />;
+  }
+
   return (
     <div className={cn("relative z-0 h-full w-full", className)}>
       <ReactMapGL
         id={id}
         initialViewState={initialViewState}
-        mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_API_TOKEN}
+        mapboxAccessToken={mapboxAccessToken}
         onMove={handleMapMove}
         onLoad={handleMapLoad}
         mapStyle={MAPBOX_STYLE}

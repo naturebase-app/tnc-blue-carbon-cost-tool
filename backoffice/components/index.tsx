@@ -1,12 +1,21 @@
 import { ComponentLoader } from 'adminjs';
 
 export const componentLoader = new ComponentLoader();
+componentLoader.override('ActionHeader', './action-header');
 
 export const Components = {
   Dashboard: componentLoader.add('Dashboard', './dashboard'),
   FileIngestion: componentLoader.add(
     'FileIngestion',
     './pages/file-ingestion/page',
+  ),
+  EmailUsersAction: componentLoader.add(
+    'EmailUsersAction',
+    './pages/email-users/page',
+  ),
+  UserAccountsList: componentLoader.add(
+    'UserAccountsList',
+    './pages/user-accounts-list/page',
   ),
   Many2ManySources: componentLoader.add(
     'Many2ManySources',

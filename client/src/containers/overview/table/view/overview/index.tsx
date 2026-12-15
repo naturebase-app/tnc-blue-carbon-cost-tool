@@ -83,16 +83,29 @@ export function OverviewTable() {
     pagination,
   }).queryKey;
 
-  const columnsBasedOnFilters = columns(filters);
+  const columnsBasedOnFilters = useMemo(() => columns(filters), [filters]);
 
   const { data, isSuccess } = client.projects.getProjects.useQuery(
     queryKey,
     {
       query: {
         ...filtersToQueryParams(filters),
-        fields: ["id", "capex", "capexNPV", "opex", "opexNPV"].concat(
-          columnsBasedOnFilters.map((column) => column.accessorKey),
-        ) as filterFields,
+        filter: {
+          priceType: [filters.priceType],
+        },
+        fields: [
+          "id",
+          "capex",
+          "capexNPV",
+          "opex",
+          "opexNPV",
+          "totalCost",
+          "totalCostNPV",
+          "creditsIssued",
+          "projectName",
+          "scoreCardRating",
+          "abatementPotential",
+        ] as filterFields,
         ...(sorting.length > 0 && {
           sort: sorting.map(
             (sort) => `${sort.desc ? "-" : ""}${sort.id}`,
@@ -113,6 +126,13 @@ export function OverviewTable() {
       placeholderData: keepPreviousData,
     },
   );
+
+  const tableData = useMemo(() => {
+    const priceType = filters.priceType;
+    return isSuccess
+      ? data.data.map((project) => ({ ...project, priceType }))
+      : NO_DATA;
+  }, [isSuccess, data?.data, filters.priceType]);
 
   const visibleProjectIds = useMemo(() => getVisibleProjectIds(data), [data]);
 
@@ -137,7 +157,7 @@ export function OverviewTable() {
 
   const table = useReactTable<PaginatedProjectsWithMaximums["data"][0]>({
     ...DEFAULT_TABLE_SETTINGS,
-    data: isSuccess ? data.data : NO_DATA,
+    data: tableData,
     columns: columnsBasedOnFilters,
     getCoreRowModel: getCoreRowModel(),
     state: {

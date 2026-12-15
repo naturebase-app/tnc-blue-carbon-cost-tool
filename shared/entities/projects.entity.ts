@@ -20,8 +20,9 @@ export enum PROJECT_SIZE_FILTER {
 }
 
 export enum PROJECT_PRICE_TYPE {
-  OPEN_BREAK_EVEN_PRICE = "Opex breakeven",
+  OPEX_BREAKEVEN = "Opex breakeven",
   MARKET_PRICE = "Market price",
+  TOTAL_COST_BREAKEVEN = "Total cost breakeven",
 }
 
 export enum COST_TYPE_SELECTOR {
