@@ -11,9 +11,11 @@ export class AbatementPotentialCalculator {
   annualAvoidedLossSum: number;
   netEmissionsReductionSum: number;
   baselineEmissionsCostPlanSum: number;
+  buffer: number;
   constructor(input: AbatementPotentialInput) {
     this.activity = input.projectInput.activity;
     this.projectLength = input.projectInput.assumptions.projectLength;
+    this.buffer = input.projectInput.assumptions.buffer;
     if (input.projectInput instanceof RestorationProjectInput) {
       this.sequestrationRate = input.projectInput.sequestrationRate;
     }
@@ -70,10 +72,11 @@ export class AbatementPotentialCalculator {
   }
 
   /**
-   * Calculate the project level abatement potential based on the activity type.
-   * @returns The calculated abatement potential, which is the sum of net emissions reductions.
+   * Calculate the project level abatement potential (credit potential).
+   * @returns The sum of net emissions reductions after the buffer is withheld,
+   * i.e. the same basis as the credits issued (NER * (1 - buffer)).
    */
   calculateProjectLevelAbatementPotential(): number {
-    return this.netEmissionsReductionSum;
+    return this.netEmissionsReductionSum * (1 - this.buffer);
   }
 }
