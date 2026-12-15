@@ -4,11 +4,12 @@ import { FC, useEffect } from "react";
 import { CustomProject as CustomProjectEntity } from "@shared/entities/custom-project.entity";
 import { useAtom, useSetAtom } from "jotai";
 
-import { toPercentageValue } from "@/lib/format";
-
 import { projectsUIState } from "@/app/projects/store";
 
-import { useCustomProjectOutput } from "@/hooks/use-custom-project-output";
+import {
+  formatCustomProjectSummaryForDisplay,
+  useCustomProjectOutput,
+} from "@/hooks/use-custom-project-output";
 import { useGetCustomProject } from "@/hooks/use-get-custom-project";
 
 import AnnualProjectCashFlow from "@/containers/projects/custom-project/annual-project-cash-flow";
@@ -58,6 +59,8 @@ const CustomProjectView: FC<{
     annualProjectCashFlowProps,
     summaryData,
   } = useCustomProjectOutput(data);
+  const formattedSummaryData =
+    formatCustomProjectSummaryForDisplay(summaryData);
 
   const hasOpenBreakEvenPrice =
     data.output.breakevenPriceComputationOutput !== null;
@@ -94,21 +97,9 @@ const CustomProjectView: FC<{
           </SheetHeader>
           <ProjectSummary
             id={id}
-            data={{
-              ...(summaryData as NonNullable<typeof summaryData>),
-              ...(summaryData && {
-                "IRR when priced to cover OpEx": parseFloat(
-                  toPercentageValue(
-                    summaryData["IRR when priced to cover OpEx"],
-                  ),
-                ),
-                "Landowner/community benefit share": parseFloat(
-                  toPercentageValue(
-                    summaryData["Landowner/community benefit share"],
-                  ),
-                ),
-              }),
-            }}
+            data={
+              formattedSummaryData as NonNullable<typeof formattedSummaryData>
+            }
           />
         </SheetContent>
       </Sheet>

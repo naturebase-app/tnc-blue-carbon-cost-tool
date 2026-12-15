@@ -12,10 +12,88 @@ import {
   FormGroup,
   Label,
 } from '@adminjs/design-system';
-import { ApiClient } from 'adminjs';
+import { ApiClient, useCurrentAdmin } from 'adminjs';
 import styled from 'styled-components';
 import { Loader } from '@adminjs/design-system';
 import { SharedRichTextEditor } from '../../atoms/custom-rich-text-editor.js';
+import { getDownloadFileName } from './download-file-name.js';
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const getApiUrl = (value: unknown): string | null => {
+  if (!isRecord(value) || !isRecord(value.config)) {
+    return null;
+  }
+
+  return typeof value.config.apiUrl === 'string' ? value.config.apiUrl : null;
+};
+
+type CurrentDataset = {
+  createdAt: string;
+  versionName: string | null;
+};
+
+const getCurrentDataset = (value: unknown): CurrentDataset | null => {
+  if (!isRecord(value) || !isRecord(value.currentDataset)) {
+    return null;
+  }
+
+  const { createdAt, versionName } = value.currentDataset;
+  if (typeof createdAt !== 'string') {
+    return null;
+  }
+
+  return {
+    createdAt,
+    versionName: typeof versionName === 'string' ? versionName : null,
+  };
+};
+
+const formatUploadedAt = (createdAt: string): string => {
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) {
+    return 'Unknown date';
+  }
+
+  const formattedDate = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
+  const formattedTime = new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
+
+  return `${formattedDate} at ${formattedTime}`;
+};
+
+const getErrorMessage = async (response: Response): Promise<string> => {
+  const responseBody = await response.text();
+
+  if (responseBody) {
+    try {
+      const body: unknown = JSON.parse(responseBody);
+      if (isRecord(body) && Array.isArray(body.errors)) {
+        const messages = body.errors
+          .filter(isRecord)
+          .map((error) => error.title)
+          .filter((title): title is string => typeof title === 'string');
+
+        if (messages.length > 0) {
+          return messages.join('; ');
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) {
+        throw error;
+      }
+    }
+  }
+
+  return `Download failed (${response.status} ${response.statusText})`;
+};
 
 const CustomAlert = ({ title, message, onClose }: any) => {
   const Overlay = styled.div`
@@ -130,6 +208,7 @@ const UploadTab = ({
 };
 
 const FileIngestion = () => {
+  const [currentAdmin] = useCurrentAdmin();
   // Component state
   const [activeTab, setActiveTab] = useState<'scorecard' | 'data'>('scorecard');
   const [scoreCardFile, setScoreCardFile] = useState<File | null>(null);
@@ -142,15 +221,51 @@ const FileIngestion = () => {
     message?: string;
     messages?: string[];
   } | null>();
+  const [configError, setConfigError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloaded, setDownloaded] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   // Weird Adminjs setup
   const adminjsClient = new ApiClient();
   const [config, setConfig] = useState<{ apiUrl: string } | null>(null);
+  const [currentDataset, setCurrentDataset] = useState<CurrentDataset | null>(
+    null,
+  );
+  const [isDatasetMetadataLoaded, setIsDatasetMetadataLoaded] = useState(false);
 
   useLayoutEffect(() => {
-    adminjsClient.getPage({ pageName: 'data-upload' }).then((response: any) => {
-      setConfig(response.data.config);
-    });
+    let isMounted = true;
+
+    adminjsClient
+      .getPage({ pageName: 'data-upload' })
+      .then((response) => {
+        const apiUrl = getApiUrl(response.data);
+
+        if (!apiUrl) {
+          throw new Error('The API URL is not configured.');
+        }
+
+        if (isMounted) {
+          setConfig({ apiUrl: apiUrl.replace(/\/$/, '') });
+          setCurrentDataset(getCurrentDataset(response.data));
+          setIsDatasetMetadataLoaded(true);
+        }
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setIsDatasetMetadataLoaded(true);
+          setConfigError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load the API configuration.',
+          );
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const handleFileUpload = (tab: string, file: File) => {
@@ -164,7 +279,24 @@ const FileIngestion = () => {
   };
 
   const handleSubmit = async (tab: string) => {
-    let endPoint = config!.apiUrl;
+    if (!config) {
+      setAlertData({
+        title: '❌ Error',
+        message: 'The API configuration is not available.',
+      });
+      return;
+    }
+
+    const accessToken = currentAdmin?.accessToken;
+    if (typeof accessToken !== 'string' || accessToken.length === 0) {
+      setAlertData({
+        title: '❌ Error',
+        message: 'Your admin session is missing an access token.',
+      });
+      return;
+    }
+
+    let endPoint = config.apiUrl;
     let file;
 
     if (tab === 'scorecard') {
@@ -205,7 +337,9 @@ const FileIngestion = () => {
       const response = await fetch(endPoint, {
         method: 'POST',
         body: formData,
-        credentials: 'include',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
       });
       if (response.status === 201) {
         setAlertData({
@@ -240,6 +374,57 @@ const FileIngestion = () => {
     }
   };
 
+  const handleDownload = async () => {
+    setDownloadError(null);
+    setDownloaded(false);
+
+    if (!config) {
+      setDownloadError('The API configuration is not available.');
+      return;
+    }
+
+    const accessToken = currentAdmin?.accessToken;
+    if (typeof accessToken !== 'string' || accessToken.length === 0) {
+      setDownloadError('Your admin session is missing an access token.');
+      return;
+    }
+
+    setIsDownloading(true);
+
+    try {
+      const response = await fetch(`${config.apiUrl}/admin/export/xlsx`, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response));
+      }
+
+      const workbook = await response.blob();
+      const downloadUrl = URL.createObjectURL(workbook);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = getDownloadFileName(
+        response.headers.get('content-disposition'),
+      );
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(downloadUrl);
+      setDownloaded(true);
+    } catch (error: unknown) {
+      setDownloadError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to download the dataset.',
+      );
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   return (
     <Box variant="grey">
       <Box variant="white">
@@ -256,6 +441,48 @@ const FileIngestion = () => {
           2. Upload the data file - this will replace any existing data. You
           must provide a version name and can optionally add version notes.
         </Text>
+        {!configError && (
+          <Text mt="lg" style={{ fontWeight: 'bold', fontSize: '1rem' }}>
+            {!isDatasetMetadataLoaded
+              ? 'Loading current dataset information...'
+              : currentDataset
+                ? `Current dataset uploaded: ${formatUploadedAt(
+                    currentDataset.createdAt,
+                  )} — ${currentDataset.versionName || 'Unnamed version'}`
+                : 'No current dataset upload has been recorded.'}
+          </Text>
+        )}
+        <Box
+          mt="lg"
+          display="flex"
+          flexDirection="column"
+          alignItems="flex-start"
+        >
+          <Button
+            variant="primary"
+            onClick={handleDownload}
+            disabled={isDownloading || !config}
+          >
+            {isDownloading
+              ? 'Preparing download...'
+              : 'Download current dataset'}
+          </Button>
+          {configError && (
+            <Text color="error" mt="lg">
+              {configError}
+            </Text>
+          )}
+          {downloadError && (
+            <Text color="error" mt="lg">
+              {downloadError}
+            </Text>
+          )}
+          {downloaded && (
+            <Text color="success" mt="lg">
+              The current dataset download has started.
+            </Text>
+          )}
+        </Box>
       </Box>
       <Box mt="xxl" display="flex" flexDirection="column" variant="white">
         <Tabs

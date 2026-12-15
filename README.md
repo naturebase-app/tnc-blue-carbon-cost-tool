@@ -32,6 +32,10 @@ DB_PORT=5434 DB_SYNCHRONIZE=false pnpm api:dev
 `DB_SYNCHRONIZE=false` prevents TypeORM from attempting to alter database
 columns used by existing views.
 
+The admin dataset export returns the workbook snapshot from the latest
+successful data upload. It preserves the uploaded workbook's data, sheets, and
+macros; it does not reconstruct a workbook from database records.
+
 **Terminal 2 — client**
 
 ```sh
@@ -54,6 +58,7 @@ Then start the backoffice:
 ```sh
 docker compose run --rm --service-ports \
   -e API_URL=http://host.docker.internal:4000 \
+  -e PUBLIC_API_URL=http://localhost:4000 \
   backoffice pnpm --filter backoffice run start:dev
 ```
 

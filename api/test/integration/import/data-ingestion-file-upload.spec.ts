@@ -148,6 +148,25 @@ describe('Data Ingestion File Upload and Download', () => {
       expect(downloadResponse.body).toBeDefined();
     });
 
+    it('exports the exact workbook bytes from the latest successful upload', async () => {
+      const downloadResponse = await testManager
+        .request()
+        .get('/admin/export/xlsx')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .buffer(true)
+        .parse((res, callback) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+          res.on('end', () => callback(null, Buffer.concat(chunks)));
+        });
+
+      expect(downloadResponse.status).toBe(HttpStatus.OK);
+      expect(downloadResponse.headers['content-type']).toBe(
+        'application/vnd.ms-excel.sheet.macroEnabled.12',
+      );
+      expect(downloadResponse.body).toEqual(fileBuffer);
+    });
+
     it('should reject download request from non-admin users', async () => {
       const encodedDate = encodeURIComponent(dataIngestionCreatedAt);
       const downloadPath = `/admin/data-ingestion/${encodedDate}/download`;

@@ -36,9 +36,8 @@ export class AdminController {
     const date = new Date().toISOString().slice(0, 10);
 
     response.set({
-      'Content-Type':
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="blue-carbon-dataset-${date}.xlsx"`,
+      'Content-Type': 'application/vnd.ms-excel.sheet.macroEnabled.12',
+      'Content-Disposition': `attachment; filename="blue-carbon-dataset-${date}.xlsm"`,
       'Content-Length': String(workbook.length),
     });
     response.send(workbook);

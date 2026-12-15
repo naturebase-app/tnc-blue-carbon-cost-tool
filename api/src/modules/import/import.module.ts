@@ -13,6 +13,7 @@ import { S3Service } from '@api/modules/import/s3.service';
 import { ProjectsModule } from '@api/modules/projects/projects.module';
 import { ImportServiceProvider } from '@api/modules/import/import-service.provider';
 import { ModelComponentsVersionEntity } from '@shared/entities/model-versioning/model-components-version.entity';
+import { ImportService } from '@api/modules/import/import.service';
 
 @Module({
   imports: [
@@ -32,5 +33,6 @@ import { ModelComponentsVersionEntity } from '@shared/entities/model-versioning/
     S3Service,
     ImportServiceProvider,
   ],
+  exports: [ImportService],
 })
 export class ImportModule {}
