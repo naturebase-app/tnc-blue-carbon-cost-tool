@@ -42,7 +42,6 @@
     "class-validator": "catalog:",
     "dotenv": "16.4.5",
     "jsonapi-serializer": "^3.6.9",
-    "jszip": "^3.10.2",
     "lodash": "^4.17.21",
     "nestjs-base-service": "catalog:",
     "node-irr": "^2.0.5",
