@@ -41,10 +41,14 @@ import { componentLoader, Components } from 'backoffice/components/index.js';
 import { ModelComponentSourceResource } from 'backoffice/resources/model-component-source/model-component-source.resource.js';
 import { EcosystemExtentResource } from 'backoffice/resources/ecosystem-extent/ecosystem-extent.resource.js';
 import path from 'path';
-import { API_URL } from 'backoffice/config/api-url.js';
+import {
+  API_URL,
+  getPublicApiUrl,
+} from 'backoffice/config/api-url.js';
 import { UserUploadResource } from 'backoffice/resources/users/user-upload.resource.js';
 import { User } from '@shared/entities/users/user.entity.js';
 import { ModelComponentsVersionEntityResource } from 'backoffice/resources/model-component-version-entity.resource.js';
+import { ModelComponentsVersionEntity } from '@shared/entities/model-versioning/model-components-version.entity.js';
 
 AdminJS.registerAdapter({
   Database: AdminJSTypeorm.Database,
@@ -54,6 +58,7 @@ AdminJS.registerAdapter({
 const PORT = 1000;
 const ROOT_PATH = '/admin';
 const authProvider = new AuthProvider();
+const PUBLIC_API_URL = getPublicApiUrl(API_URL, process.env.PUBLIC_API_URL);
 
 const start = async () => {
   const PgStore = connectPgSimple(session);
@@ -140,11 +145,25 @@ const start = async () => {
         icon: 'File',
         component: Components.FileIngestion,
         handler: async (request: Request, response: Response) => {
-          // Pass config
+          const [currentDataset] = await dataSource
+            .getRepository(ModelComponentsVersionEntity)
+            .find({
+              order: {
+                createdAt: 'DESC',
+              },
+              take: 1,
+            });
+
           response.json({
             config: {
-              apiUrl: API_URL,
+              apiUrl: PUBLIC_API_URL,
             },
+            currentDataset: currentDataset
+              ? {
+                  createdAt: currentDataset.createdAt.toISOString(),
+                  versionName: currentDataset.versionName,
+                }
+              : null,
           });
         },
       },
@@ -220,7 +239,7 @@ const start = async () => {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    res.json({ apiUrl: process.env.API_URL });
+    res.json({ apiUrl: PUBLIC_API_URL });
   });
 
   app.use(`${ROOT_PATH}/public`, express.static(path.join('.', 'public')));

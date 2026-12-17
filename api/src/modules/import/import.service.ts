@@ -216,7 +216,7 @@ export class ImportService {
 
   public async downloadDataIngestionFile(
     dataIngestionCreatedAt: Date,
-  ): Promise<[string, Readable] | null> {
+  ): Promise<[string, Readable]> {
     const dataIngestionRepo = this.dataSource.getRepository(
       ModelComponentsVersionEntity,
     );
@@ -228,16 +228,34 @@ export class ImportService {
       throw new NotFoundException('Data ingestion file not found');
     }
 
-    const fileStream = await this.s3Service.downloadDataIngestionFile(
-      dataIngestion.filePath,
+    return this.streamDataIngestionFile(dataIngestion.filePath);
+  }
+
+  public async downloadLatestDataIngestionFile(): Promise<[string, Readable]> {
+    const dataIngestionRepo = this.dataSource.getRepository(
+      ModelComponentsVersionEntity,
     );
+    const [latestDataIngestion] = await dataIngestionRepo.find({
+      order: { createdAt: 'DESC' },
+      take: 1,
+    });
+
+    if (!latestDataIngestion?.filePath) {
+      throw new NotFoundException('Latest data ingestion file not found');
+    }
+
+    return this.streamDataIngestionFile(latestDataIngestion.filePath);
+  }
+
+  private async streamDataIngestionFile(
+    filePath: string,
+  ): Promise<[string, Readable]> {
+    const fileStream = await this.s3Service.downloadDataIngestionFile(filePath);
     if (!fileStream) {
       throw new InternalServerErrorException('File not found in S3');
     }
 
-    // Extract filename from the S3 path
-    const fileName =
-      dataIngestion.filePath.split('/').pop() || 'data-ingestion-file';
+    const fileName = filePath.split('/').pop() || 'data-ingestion-file';
 
     return [fileName, fileStream];
   }

@@ -11,6 +11,7 @@ import {
   CARBON_REVENUES_TO_COVER,
   CustomProject,
 } from "@shared/entities/custom-project.entity";
+import { COST_TYPE_SELECTOR } from "@shared/entities/projects.entity";
 
 import { toPercentageValue } from "@/lib/format";
 
@@ -23,6 +24,11 @@ import {
 } from "@/containers/projects/custom-project/annual-project-cash-flow/utils";
 import { parseCostDetailsForTable } from "@/containers/projects/custom-project/cost-details/table/utils";
 import { useCustomProjectFilters } from "@/containers/projects/url-store";
+
+type CustomProjectOutputOptions = {
+  costRangeSelector: (typeof COST_TYPE_SELECTOR)[keyof typeof COST_TYPE_SELECTOR];
+  priceType: CUSTOM_PROJECT_PRICE_TYPE;
+};
 
 const getInitialCarbonPriceLabel = (
   priceType: CUSTOM_PROJECT_PRICE_TYPE,
@@ -43,10 +49,10 @@ const isConservationProjectOutput = (
   return activity === ACTIVITY.CONSERVATION;
 };
 
-export const useCustomProjectOutput = (
+export const getCustomProjectOutput = (
   data: InstanceType<typeof CustomProject>,
+  { costRangeSelector, priceType }: CustomProjectOutputOptions,
 ) => {
-  const [{ costRangeSelector, priceType }] = useCustomProjectFilters();
   const key =
     priceType === CUSTOM_PROJECT_PRICE_TYPE.INITIAL_CARBON_PRICE_ASSUMPTION
       ? "initialCarbonPriceComputationOutput"
@@ -54,111 +60,94 @@ export const useCustomProjectOutput = (
   const output = data.output[key];
   const carbonRevenuesToCover = output?.carbonRevenuesToCover;
 
-  const projectDetailsProps = useMemo(() => {
-    return {
-      data: {
-        country: data.country,
-        projectSize: data.projectSize,
-        projectLength: data.projectLength,
-        ecosystem: data.ecosystem,
-        activity: data.activity,
-        carbonRevenuesToCover,
-        initialCarbonPrice: {
-          label: getInitialCarbonPriceLabel(priceType, carbonRevenuesToCover),
-          value: output?.initialCarbonPrice,
-        },
-        lossRate: isConservationProjectOutput(output, data.activity)
-          ? parseFloat(toPercentageValue(output?.lossRate ?? 0))
-          : null,
-        emissionFactors: isConservationProjectOutput(output, data.activity)
-          ? output.emissionFactors
-          : null,
-        sequestrationRate: isConservationProjectOutput(output, data.activity)
-          ? null
-          : output?.sequestrationRate,
-        restorationActivity: data.input?.parameters?.restorationActivity,
-        totalCreditsIssued: output?.summary?.["Credits issued"],
+  const projectDetailsProps = {
+    data: {
+      country: data.country,
+      projectSize: data.projectSize,
+      projectLength: data.projectLength,
+      ecosystem: data.ecosystem,
+      activity: data.activity,
+      carbonRevenuesToCover,
+      initialCarbonPrice: {
+        label: getInitialCarbonPriceLabel(priceType, carbonRevenuesToCover),
+        value: output?.initialCarbonPrice,
       },
-    };
-  }, [data, output, priceType, carbonRevenuesToCover]);
+      lossRate: isConservationProjectOutput(output, data.activity)
+        ? parseFloat(toPercentageValue(output?.lossRate ?? 0))
+        : null,
+      emissionFactors: isConservationProjectOutput(output, data.activity)
+        ? output.emissionFactors
+        : null,
+      sequestrationRate: isConservationProjectOutput(output, data.activity)
+        ? null
+        : output?.sequestrationRate,
+      restorationActivity: data.input?.parameters?.restorationActivity,
+      totalCreditsIssued: output?.summary?.["Credits issued"],
+    },
+  };
 
-  const costDetailsProps = useMemo(() => {
-    const costDetails = {
-      total: parseCostDetailsForTable(
-        projectDetailsProps.data.activity,
-        output?.costDetails.total,
-      ),
-      npv: parseCostDetailsForTable(
-        projectDetailsProps.data.activity,
-        output?.costDetails.npv,
-      ),
-    };
+  const costDetails = {
+    total: parseCostDetailsForTable(
+      projectDetailsProps.data.activity,
+      output?.costDetails.total,
+    ),
+    npv: parseCostDetailsForTable(
+      projectDetailsProps.data.activity,
+      output?.costDetails.npv,
+    ),
+  };
 
-    return costDetails[costRangeSelector].map((cost) => ({
-      ...cost,
-      sensitivityAnalysis:
-        output?.sensitivityAnalysis[
-          cost.costName as keyof typeof output.sensitivityAnalysis
-        ],
-    }));
-  }, [costRangeSelector, output, projectDetailsProps.data.activity]);
+  const costDetailsProps = costDetails[costRangeSelector].map((cost) => ({
+    ...cost,
+    sensitivityAnalysis:
+      output?.sensitivityAnalysis?.[
+        cost.costName as keyof typeof output.sensitivityAnalysis
+      ],
+  }));
 
-  const chartData = useMemo(
-    () =>
-      parseYearlyBreakdownForChart(
-        output?.yearlyBreakdown || [],
-        getBreakdownYears(output?.yearlyBreakdown || []),
-      ),
-    [output?.yearlyBreakdown],
+  const chartData = parseYearlyBreakdownForChart(
+    output?.yearlyBreakdown || [],
+    getBreakdownYears(output?.yearlyBreakdown || []),
   );
 
-  const tableData = useMemo(
-    () => parseYearlyBreakdownForTable(output?.yearlyBreakdown || []),
-    [output?.yearlyBreakdown],
-  );
+  const tableData = parseYearlyBreakdownForTable(output?.yearlyBreakdown || []);
 
-  const summaryData = useMemo(() => {
-    if (!output?.summary) return null;
+  const summaryData = output?.summary
+    ? {
+        ...sortCustomProjectSummary(output.summary),
+        "IRR when priced to cover OpEx": parseFloat(
+          toPercentageValue(output.summary["IRR when priced to cover OpEx"]),
+        ),
+      }
+    : null;
 
-    const sortedSummary = sortCustomProjectSummary(output.summary);
-    return {
-      ...sortedSummary,
-      "IRR when priced to cover OpEx": parseFloat(
-        toPercentageValue(output.summary["IRR when priced to cover OpEx"]),
-      ),
-    };
-  }, [output?.summary]);
-  const leftOverProps = useMemo(() => {
-    let title = "";
-    let tooltipContent;
-    if (data.input.carbonRevenuesToCover === CARBON_REVENUES_TO_COVER.OPEX) {
-      title = "Net revenue after OPEX";
-      tooltipContent = CUSTOM_PROJECT_OUTPUTS.NET_REVENUE_AFTER_OPEX_TOTAL_COST;
-    } else {
-      title = "Net revenue after Total cost";
-      tooltipContent =
-        CUSTOM_PROJECT_OUTPUTS.NET_REVENUE_AFTER_CAPEX_OPEX_TOTAL_COST;
-    }
-    return {
+  let title = "";
+  let tooltipContent;
+  if (data.input.carbonRevenuesToCover === CARBON_REVENUES_TO_COVER.OPEX) {
+    title = "Net revenue after OPEX";
+    tooltipContent = CUSTOM_PROJECT_OUTPUTS.NET_REVENUE_AFTER_OPEX_TOTAL_COST;
+  } else {
+    title = "Net revenue after Total cost";
+    tooltipContent =
+      CUSTOM_PROJECT_OUTPUTS.NET_REVENUE_AFTER_CAPEX_OPEX_TOTAL_COST;
+  }
+
+  const leftOverProps = {
+    title,
+    tooltip: {
       title,
-      tooltip: {
-        title,
-        content: tooltipContent,
-      },
-      data: output?.leftover[costRangeSelector],
-    };
-  }, [output?.leftover, costRangeSelector, data.input.carbonRevenuesToCover]);
-  const annualProjectCashFlowProps = useMemo(
-    () => ({
-      tableData,
-      chartData,
-      carbonRevenuesToCover: output?.carbonRevenuesToCover,
-      breakevenPoint:
-        chartData.find((item) => item.cumulativeNetIncomePlan > 0)?.year ||
-        null,
-    }),
-    [tableData, chartData, output?.carbonRevenuesToCover],
-  );
+      content: tooltipContent,
+    },
+    data: output?.leftover[costRangeSelector],
+  };
+
+  const annualProjectCashFlowProps = {
+    tableData,
+    chartData,
+    carbonRevenuesToCover: output?.carbonRevenuesToCover,
+    breakevenPoint:
+      chartData.find((item) => item.cumulativeNetIncomePlan > 0)?.year || null,
+  };
 
   return {
     projectCostProps: output?.totalProjectCost[costRangeSelector],
@@ -169,4 +158,35 @@ export const useCustomProjectOutput = (
     summaryData,
     output,
   };
+};
+
+export const formatCustomProjectSummaryForDisplay = (
+  summaryData: ReturnType<typeof getCustomProjectOutput>["summaryData"],
+) => {
+  if (!summaryData) return null;
+
+  return {
+    ...summaryData,
+    "IRR when priced to cover OpEx": parseFloat(
+      toPercentageValue(summaryData["IRR when priced to cover OpEx"]),
+    ),
+    "Landowner/community benefit share": parseFloat(
+      toPercentageValue(summaryData["Landowner/community benefit share"]),
+    ),
+  };
+};
+
+export const useCustomProjectOutput = (
+  data: InstanceType<typeof CustomProject>,
+) => {
+  const [{ costRangeSelector, priceType }] = useCustomProjectFilters();
+
+  return useMemo(
+    () =>
+      getCustomProjectOutput(data, {
+        costRangeSelector,
+        priceType,
+      }),
+    [costRangeSelector, data, priceType],
+  );
 };

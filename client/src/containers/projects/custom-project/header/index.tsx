@@ -18,6 +18,7 @@ import { projectsUIState } from "@/app/projects/store";
 
 import AuthDialog from "@/containers/auth/dialog";
 import CustomProjectParameters from "@/containers/projects/custom-project/header/parameters";
+import CustomProjectPdfExport from "@/containers/projects/custom-project/pdf-export";
 import { customProjectIdAtom } from "@/containers/projects/custom-project/store";
 import Topbar from "@/containers/topbar";
 
@@ -127,6 +128,7 @@ const CustomProjectHeader: FC<CustomProjectHeaderProps> = ({ data }) => {
             data.output?.breakevenPriceComputationOutput !== null
           }
         />
+        <CustomProjectPdfExport data={data} />
         {ButtonComponent}
       </div>
     </Topbar>
