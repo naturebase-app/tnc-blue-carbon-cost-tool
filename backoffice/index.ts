@@ -41,7 +41,10 @@ import { componentLoader, Components } from 'backoffice/components/index.js';
 import { ModelComponentSourceResource } from 'backoffice/resources/model-component-source/model-component-source.resource.js';
 import { EcosystemExtentResource } from 'backoffice/resources/ecosystem-extent/ecosystem-extent.resource.js';
 import path from 'path';
-import { API_URL, getPublicApiUrl } from 'backoffice/config/api-url.js';
+import {
+  API_URL,
+  getPublicApiUrl,
+} from 'backoffice/config/api-url.js';
 import { UserUploadResource } from 'backoffice/resources/users/user-upload.resource.js';
 import { User } from '@shared/entities/users/user.entity.js';
 import { ModelComponentsVersionEntityResource } from 'backoffice/resources/model-component-version-entity.resource.js';

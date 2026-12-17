@@ -150,3 +150,6 @@ dist
 .tmp/
 # notebooks cache
 *.ipynb_checkpoints
+
+# Microsoft Office lock files
+~$*
