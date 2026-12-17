@@ -15,7 +15,7 @@ export type ExcelProject = {
   activity_type: RESTORATION_ACTIVITY_SUBTYPE;
   project_size_ha: number;
   project_size_filter: string;
-  abatement_potential: number;
+  abatement_potential?: number;
   project_abatement_potential?: number;
   country_abatement_potential?: number;
   total_cost_npv: number;
